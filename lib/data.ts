@@ -1,0 +1,75 @@
+// The gases, cylinder sizes and starting trucks.
+// Keep these in step with widget/widget.js (GASES, GROUP, ITEMS, TRUCKS): see AGENTS.md.
+
+export type Gas = { id: string; name: string; short: string; key: string; colors: string[] };
+export type Item = { id: string; name: string; kg: number; gases: string[] };
+export type Truck = { id: string; name: string; cap: number; gvwr?: number; tare?: number };
+
+export const LBS = 2.20462262;
+
+export const GASES: Gas[] = [
+  { id: "beer", name: "Beer gas", short: "Beer", key: "B", colors: ["#1E5BD8"] },
+  { id: "pop", name: "Pop gas", short: "Pop", key: "P", colors: ["#1E5BD8", "#9AA3AE"] },
+  { id: "n2", name: "Nitrogen", short: "N₂", key: "N", colors: ["#1E5BD8", "#111111"] },
+  { id: "co2", name: "Industrial CO₂", short: "CO₂", key: "C", colors: ["#111111", "#9AA3AE"] },
+  { id: "mix", name: "Mixed gas", short: "Mix", key: "M", colors: ["#1E9E4A"] },
+  { id: "ar", name: "Argon", short: "Argon", key: "Ar", colors: ["#0E5B2A", "#1E9E4A"] },
+  { id: "in2", name: "Industrial N₂", short: "Ind N₂", key: "N", colors: ["#111111", "#1E9E4A"] },
+  { id: "o2", name: "Oxygen", short: "O₂", key: "O", colors: ["#111111"] },
+  { id: "ace", name: "Acetylene", short: "Acet.", key: "Ac", colors: ["#D32F2F"] },
+  { id: "pro", name: "Propane", short: "Propane", key: "Pr", colors: ["#7B4A26"] },
+  { id: "x", name: "No gas set", short: "Other", key: "?", colors: ["#7586AA"] },
+];
+
+export const GAS: Record<string, Gas> = Object.fromEntries(GASES.map((g) => [g.id, g]));
+
+// Totals count by the gas itself: beer gas is mixed gas, pop gas is CO₂, and both nitrogens are nitrogen.
+export const GROUP: Record<string, string> = { beer: "mix", pop: "co2", in2: "n2" };
+
+export const TOTALS: Gas[] = [
+  { id: "n2", name: "Nitrogen", short: "N₂", key: "N", colors: ["#1E5BD8", "#111111"] },
+  { id: "mix", name: "Mixed gas", short: "Mix", key: "M", colors: ["#1E9E4A"] },
+  { id: "co2", name: "CO₂", short: "CO₂", key: "C", colors: ["#111111", "#9AA3AE"] },
+  ...GASES.filter((g) => ["ar", "o2", "ace", "pro", "x"].includes(g.id)),
+];
+
+const STANDARD = ["beer", "pop", "n2", "co2", "mix", "ar", "o2"];
+
+export const ITEMS: Item[] = [
+  { id: "c", name: "C", kg: 20, gases: ["beer", "pop", "n2"] },
+  { id: "t300", name: "T-300", kg: 80, gases: ["in2", "ar", "o2"] },
+  { id: "k250", name: "K-250", kg: 68, gases: ["beer", "pop", "n2", "in2", "co2", "mix", "ar", "o2"] },
+  { id: "m125", name: "M-125", kg: 30, gases: ["mix", "in2", "ar"] },
+  { id: "q80", name: "Q-80", kg: 20, gases: STANDARD },
+  { id: "acel", name: "L", kg: 100, gases: ["ace", "ar", "mix"] },
+  { id: "m", name: "M/Pro", kg: 40, gases: ["ace", "pro"] },
+  { id: "bulk", name: "Bulk Pack", kg: 2041, gases: ["in2", "co2", "mix", "ar", "o2"] },
+];
+
+export const TRUCKS: Truck[] = [
+  { id: "van", name: "Van", cap: 1500 },
+  { id: "med", name: "Medium", cap: 1900, gvwr: 4500, tare: 2600 },
+];
+
+export type Load = Record<string, string[]>;
+
+export type GasTotal = Gas & { kg: number; n: number };
+
+export function totals(load: Load, weights: Record<string, number>) {
+  const by: Record<string, { kg: number; n: number }> = {};
+  let kg = 0;
+  let n = 0;
+  for (const it of ITEMS) {
+    const each = weights[it.id] ?? it.kg;
+    for (const g0 of load[it.id] ?? []) {
+      const g = GROUP[g0] ?? g0;
+      by[g] ??= { kg: 0, n: 0 };
+      by[g].kg += each;
+      by[g].n++;
+      kg += each;
+      n++;
+    }
+  }
+  const gases: GasTotal[] = TOTALS.filter((g) => by[g.id]).map((g) => ({ ...g, ...by[g.id] }));
+  return { kg, n, gases };
+}
