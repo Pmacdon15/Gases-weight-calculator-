@@ -141,6 +141,13 @@ export function LoadCalculator() {
                   </span>
                 </li>
               ))}
+              <li className="gas-total-row">
+                <span className="dot-spacer" aria-hidden />
+                <span className="gas-name">Total</span>
+                <span className="tnum">
+                  ×{tot.n} · {fmt(tot.kg)}
+                </span>
+              </li>
             </ul>
           )}
 
