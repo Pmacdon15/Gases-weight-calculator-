@@ -37,7 +37,7 @@ const STANDARD = ["beer", "pop", "n2", "co2", "mix", "ar", "o2"];
 
 export const ITEMS: Item[] = [
   { id: "c", name: "C", kg: 20, gases: ["beer", "pop", "n2"] },
-  { id: "t300", name: "T-300", kg: 80, gases: ["in2", "ar", "o2"] },
+  { id: "t300", name: "T-300", kg: 80, gases: ["in2", "mix", "ar", "o2"] },
   { id: "k250", name: "K-250", kg: 68, gases: ["beer", "pop", "n2", "in2", "co2", "mix", "ar", "o2"] },
   { id: "m125", name: "M-125", kg: 30, gases: ["mix", "in2", "ar"] },
   { id: "q80", name: "Q-80", kg: 20, gases: STANDARD },
