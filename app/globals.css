@@ -673,3 +673,28 @@ select {
   color: var(--soft);
   font-size: 12px;
 }
+
+/* Take-off mode: the row's minus is pressed, its circles take off 1 of their gas, and empty ones fade. */
+.ring.on {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+
+.cyl.taking .cyl-sub {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.cyl.taking .disc:not(:disabled) .badge {
+  background: #d32f2f;
+  color: #fff;
+}
+
+.cyl.taking .disc:not(:disabled) .badge::before {
+  content: "−";
+}
+
+.disc:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
