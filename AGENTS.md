@@ -18,4 +18,6 @@ Any change to how loads work must be made in **both** places in the same PR:
 
 When the widget is changed, publish the new version to the widget's artifact in the Claude app, then commit the same `widget.js` and `widget.json` here. When the website changes the rules above, update the widget and republish it too.
 
+The website is a PWA: `app/manifest.ts`, icons in `public/icons/`, and an offline service worker in `public/sw.js` (registered in production only by `components/RegisterServiceWorker.tsx`). If you change what the service worker caches, bump `VERSION` in `sw.js`.
+
 Features only the website has: editing saved trucks with a full form, editing cylinder weights, and undo after clearing the load.
