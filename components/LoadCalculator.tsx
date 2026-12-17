@@ -18,6 +18,8 @@ export function LoadCalculator() {
   const [panel, setPanel] = useState<Panel>(null);
   const [undo, setUndo] = useState<typeof s.load | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // The cylinder row in "take off" mode: its gas circles take off 1 of that gas instead of adding.
+  const [taking, setTaking] = useState<string | null>(null);
 
   const unit = s.unit;
   const num = (kg: number) => Math.round(unit === "lbs" ? kg * LBS : kg).toLocaleString();
@@ -34,20 +36,33 @@ export function LoadCalculator() {
 
   const put = (id: string, gas: string) => {
     setUndo(null);
+    setTaking(null);
     setS((p) => ({ ...p, load: { ...p.load, [id]: [...(p.load[id] ?? []), gas].slice(0, 300) } }));
   };
-  const take = (id: string) => {
+  // Takes off 1 cylinder of that row: the last one of the given gas, or the last one added.
+  const takeOff = (id: string, gas?: string) => {
     setUndo(null);
+    if ((s.load[id] ?? []).length <= 1) setTaking(null);
     setS((p) => {
-      const row = (p.load[id] ?? []).slice(0, -1);
+      const row = [...(p.load[id] ?? [])];
+      const at = gas ? row.lastIndexOf(gas) : row.length - 1;
+      if (at < 0) return p;
+      row.splice(at, 1);
       const load = { ...p.load };
       if (row.length) load[id] = row;
       else delete load[id];
       return { ...p, load };
     });
   };
+  // Minus: with only 1 gas in the row it takes 1 off; with more it lets you pick the gas.
+  const minus = (id: string) => {
+    if (taking === id) return setTaking(null);
+    if (new Set(s.load[id] ?? []).size <= 1) return takeOff(id);
+    setTaking(id);
+  };
   const clear = () => {
     if (!tot.n) return;
+    setTaking(null);
     setUndo(s.load);
     setS((p) => ({ ...p, load: {} }));
   };
@@ -171,22 +186,25 @@ export function LoadCalculator() {
           {ITEMS.map((it) => {
             const row = s.load[it.id] ?? [];
             const kg = s.weights[it.id] ?? it.kg;
+            const off = taking === it.id;
+            const mixed = new Set(row).size > 1;
             return (
-              <div className="cyl" key={it.id}>
+              <div className={"cyl" + (off ? " taking" : "")} key={it.id}>
                 <div className="cyl-head">
                   <span className="cyl-name">{it.name}</span>
                   <span className={"cyl-sub tnum" + (row.length ? " has" : "")}>
-                    {row.length ? `× ${row.length} · ${fmt(kg * row.length)}` : `${fmt(kg)} each`}
+                    {off ? "Tap a gas to take off" : row.length ? `× ${row.length} · ${fmt(kg * row.length)}` : `${fmt(kg)} each`}
                   </span>
                 </div>
                 <button
-                  className="ring"
-                  onClick={() => take(it.id)}
+                  className={"ring" + (off ? " on" : "")}
+                  onClick={() => minus(it.id)}
                   disabled={!row.length}
-                  aria-label={`Take off the last ${it.name}`}
+                  aria-label={off ? `Done taking off ${it.name}` : mixed ? `Choose a ${it.name} to take off` : `Take off 1 ${it.name}`}
+                  aria-pressed={mixed || off ? off : undefined}
                   style={{ visibility: row.length ? "visible" : "hidden" }}
                 >
-                  −
+                  {off ? "✓" : "−"}
                 </button>
                 <div className="discs">
                   {it.gases.map((id) => {
@@ -197,9 +215,14 @@ export function LoadCalculator() {
                         key={id}
                         className="disc"
                         style={{ background: swatch(g) }}
-                        onClick={() => put(it.id, id)}
-                        aria-label={`Add ${it.name} ${g.name}${count ? `, ${count} on` : ""}`}
-                        title={`${it.name} ${g.name}`}
+                        onClick={() => (off ? takeOff(it.id, id) : put(it.id, id))}
+                        disabled={off && !count}
+                        aria-label={
+                          off
+                            ? `Take off 1 ${it.name} ${g.name}, ${count} on`
+                            : `Add ${it.name} ${g.name}${count ? `, ${count} on` : ""}`
+                        }
+                        title={`${off ? "Take off" : "Add"} ${it.name} ${g.name}`}
                       >
                         <span>{g.key}</span>
                         {count > 0 && <em className="badge">{count}</em>}

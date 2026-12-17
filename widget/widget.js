@@ -57,12 +57,22 @@ const save = (s, name, cap, gvwr, tare) => {
 };
 
 widget = {
-  initialState: { load: {}, t: 0, unit: "kg", items: [], trucks: [], next: 1, pending: null, setup: null, armed: null },
+  initialState: { load: {}, t: 0, unit: "kg", items: [], trucks: [], next: 1, pending: null, setup: null, armed: null, off: null },
   actions: {
-    // A gas circle adds 1 cylinder of that size with that gas; minus takes off the last one added in that row.
-    put(ctx, a) { const s = ctx.state, row = rowOf(s, a.id); if (row.length >= 300) return; s.load = withRow(s.load, a.id, [...row, a.gas]); s.armed = null; },
-    take(ctx, a) { const s = ctx.state; s.load = withRow(s.load, a.id, rowOf(s, a.id).slice(0, -1)); s.armed = null; },
-    clear(ctx) { ctx.state.load = {}; ctx.state.armed = null; },
+    // A gas circle adds 1 cylinder of that size with that gas. Minus takes 1 off: with 1 gas in the row, straight away;
+    // with more, it puts the row in "take off" mode (s.off), where a gas circle takes off 1 of that gas, until minus is tapped again.
+    put(ctx, a) {
+      const s = ctx.state, row = rowOf(s, a.id); s.armed = null;
+      if (s.off === a.id) { const at = row.lastIndexOf(a.gas); if (at < 0) return; const left = row.filter((_, i) => i !== at); s.load = withRow(s.load, a.id, left); if (!left.length) s.off = null; return; }
+      if (row.length >= 300) return; s.load = withRow(s.load, a.id, [...row, a.gas]); s.off = null;
+    },
+    take(ctx, a) {
+      const s = ctx.state, row = rowOf(s, a.id); s.armed = null;
+      if (s.off === a.id) { s.off = null; return; }
+      if (new Set(row).size > 1) { s.off = a.id; return; }
+      s.load = withRow(s.load, a.id, row.slice(0, -1)); s.off = null;
+    },
+    clear(ctx) { ctx.state.load = {}; ctx.state.armed = null; ctx.state.off = null; },
     truck(ctx) { ctx.state.t = ((ctx.state.t ?? 0) + 1) % trucksOf(ctx.state).length; ctx.state.armed = null; },
     unit(ctx) { ctx.state.unit = ctx.state.unit === "kg" ? "lbs" : "kg"; },
     // The text of each step of a new truck. A name alone starts one; "Ford 4500 2800" or "Ford 2000" in 1 line also works.
@@ -148,18 +158,24 @@ widget = {
         : LazyColumn(m, items(GASES.filter(g => g.id !== "x"), { key: g => g.id }, keyRow)); };
     const gasPitch = tot.gases.length ? (W < 200 ? 56 : 46) : (W < 200 ? 44 : 32);
 
-    // The cylinders: each size with its weight, minus for the last one added, and 1 circle for each gas it comes in.
-    const disc = (it, g) => Box(M.size(32).clip(CircleShape).clickable(action("put", { id: it.id, gas: g.id })).semantics({ contentDescription: "Add " + it.name + " " + g.name }), { contentAlignment: Alignment.Center },
-      tones(g, M.size(32), CircleShape), Box(M.size(24).background("#FFFFFF", CircleShape), { contentAlignment: Alignment.Center }, say(g.key, 13, Bold, "#111E3B", M, { textAlign: TextAlign.Center })));
-    const discs = (it, perLine) => { const lines = []; for (let i = 0; i < it.gases.length; i += perLine) lines.push(it.gases.slice(i, i + perLine)); return lines.map(l => Row({ horizontalArrangement: gap(1) }, l.map(id => disc(it, GAS[id])))); };
+    // The cylinders: each size with its weight, minus to take 1 off, and 1 circle for each gas it comes in.
+    // In take-off mode a circle shows how many of its gas are on, in red, and the circles with none fade.
+    const disc = (it, g, row, off) => {
+      const c = row.filter(x => x === g.id).length, m = M.size(32).clip(CircleShape);
+      if (off) return Box((c ? m.clickable(action("put", { id: it.id, gas: g.id })) : m.alpha(0.3)).semantics({ contentDescription: "Take off 1 " + it.name + " " + g.name + ", " + c + " on" }), { contentAlignment: Alignment.Center },
+        tones(g, M.size(32), CircleShape), Box(M.size(24).background("#FFFFFF", CircleShape), { contentAlignment: Alignment.Center }, say(c ? "−" + c : g.key, 13, Bold, c ? "#B3261E" : "#111E3B", M, { textAlign: TextAlign.Center })));
+      return Box(m.clickable(action("put", { id: it.id, gas: g.id })).semantics({ contentDescription: "Add " + it.name + " " + g.name }), { contentAlignment: Alignment.Center },
+        tones(g, M.size(32), CircleShape), Box(M.size(24).background("#FFFFFF", CircleShape), { contentAlignment: Alignment.Center }, say(g.key, 13, Bold, "#111E3B", M, { textAlign: TextAlign.Center })));
+    };
+    const discs = (it, perLine, row, off) => { const lines = []; for (let i = 0; i < it.gases.length; i += perLine) lines.push(it.gases.slice(i, i + perLine)); return lines.map(l => Row({ horizontalArrangement: gap(1) }, l.map(id => disc(it, GAS[id], row, off)))); };
     const cylRow = perLine => it => {
-      const row = rowOf(s, it.id), q = row.length, sub = q ? "× " + q : num(it.kg) + " " + unit;
+      const row = rowOf(s, it.id), q = row.length, off = q > 0 && s.off === it.id, sub = off ? "Tap a gas" : q ? "× " + q : num(it.kg) + " " + unit;
       const head = Column(M.weight(1), { verticalArrangement: gap(2) }, say(it.name, 13, SemiBold, K.ink, M.fillMaxWidth(), { autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }) }), say(sub, 13, Normal, q ? K.accent : K.soft, M.fillMaxWidth(), { autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }), fontFeatureSettings: "tnum" }));
-      const minus = ring("minus", "Take off the last " + it.name, action("take", { id: it.id }), M.alpha(q ? 1 : 0));
+      const minus = ring(off ? "x" : "minus", off ? "Done taking off " + it.name : new Set(row).size > 1 ? "Choose a " + it.name + " to take off" : "Take off 1 " + it.name, action("take", { id: it.id }), M.alpha(q ? 1 : 0));
       // A row whose circles don't fit on 1 line stacks them in 2 (or more) lines beside its name, and is that much taller.
       const n = it.gases.length, per = n <= perLine ? n : Math.min(perLine, Math.ceil(n / 2)), lines = Math.ceil(n / per);
       return Row(M.fillMaxWidth().height(Math.max(48, lines * 33 + 14)), { verticalAlignment: middle, horizontalArrangement: gap(4) }, head, minus,
-        Column({ verticalArrangement: gap(1) }, discs(it, per)));
+        Column({ verticalArrangement: gap(1) }, discs(it, per, row, off)));
     };
     // Circles a line holds beside the name and minus: 8 on a wide large widget, fewer in a narrower one.
     const perLine = Math.max(3, Math.min(8, Math.floor((W - 2 * E - 36 - 60 + 1) / 33)));
