@@ -257,6 +257,22 @@ select {
   font-weight: 700;
 }
 
+.gas-totals .gas-total-row {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-weight: 800;
+}
+
+.gas-total-row .gas-name {
+  font-weight: 800;
+}
+
+.dot-spacer {
+  width: 16px;
+  flex: none;
+}
+
 .summary-actions {
   display: flex;
   gap: 8px;
