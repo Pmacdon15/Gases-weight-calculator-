@@ -14,9 +14,10 @@ const GASES = [
 const GAS = Object.fromEntries(GASES.map(g => [g.id, g]));
 // The totals count by the gas itself: beer gas is mixed gas, pop gas is CO₂, and both nitrogens are nitrogen.
 const GROUP = { beer: "mix", pop: "co2", in2: "n2" };
+// In the order of the TDG shipping document, so the weights can be copied straight down it. Mixed gas goes on "Compressed Gas N.O.S.".
 const TOTALS = [
-  { id: "n2", name: "Nitrogen", short: "N₂", c: ["#1E5BD8", "#111111"] }, { id: "mix", name: "Mixed gas", short: "Mix", c: ["#1E9E4A"] },
-  { id: "co2", name: "CO₂", short: "CO₂", c: ["#111111", "#9AA3AE"] }, ...GASES.filter(g => ["ar", "o2", "ace", "pro", "x"].includes(g.id)),
+  ...["ace", "ar"].map(id => GAS[id]), { id: "co2", name: "CO₂", short: "CO₂", c: ["#111111", "#9AA3AE"] }, { id: "n2", name: "Nitrogen", short: "N₂", c: ["#1E5BD8", "#111111"] },
+  ...["o2", "pro"].map(id => GAS[id]), { id: "mix", name: "Mixed gas", short: "Mix", c: ["#1E9E4A"] }, GAS.x,
 ];
 const STANDARD = ["beer", "pop", "n2", "co2", "mix", "ar", "o2"];
 // Which gases each size comes in.

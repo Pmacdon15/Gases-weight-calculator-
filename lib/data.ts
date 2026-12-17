@@ -26,11 +26,15 @@ export const GAS: Record<string, Gas> = Object.fromEntries(GASES.map((g) => [g.i
 // Totals count by the gas itself: beer gas is mixed gas, pop gas is CO₂, and both nitrogens are nitrogen.
 export const GROUP: Record<string, string> = { beer: "mix", pop: "co2", in2: "n2" };
 
+// In the order of the TDG shipping document, so the weights can be copied straight down it.
+// Mixed gas goes on the "Compressed Gas N.O.S." line.
 export const TOTALS: Gas[] = [
-  { id: "n2", name: "Nitrogen", short: "N₂", key: "N", colors: ["#1E5BD8", "#111111"] },
-  { id: "mix", name: "Mixed gas", short: "Mix", key: "M", colors: ["#1E9E4A"] },
+  ...GASES.filter((g) => ["ace", "ar"].includes(g.id)),
   { id: "co2", name: "CO₂", short: "CO₂", key: "C", colors: ["#111111", "#9AA3AE"] },
-  ...GASES.filter((g) => ["ar", "o2", "ace", "pro", "x"].includes(g.id)),
+  { id: "n2", name: "Nitrogen", short: "N₂", key: "N", colors: ["#1E5BD8", "#111111"] },
+  ...GASES.filter((g) => ["o2", "pro"].includes(g.id)),
+  { id: "mix", name: "Mixed gas", short: "Mix", key: "M", colors: ["#1E9E4A"] },
+  GAS.x,
 ];
 
 const STANDARD = ["beer", "pop", "n2", "co2", "mix", "ar", "o2"];
