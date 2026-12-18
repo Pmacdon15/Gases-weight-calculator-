@@ -28,11 +28,14 @@ export const GROUP: Record<string, string> = { beer: "mix", pop: "co2", in2: "n2
 
 // In the order of the TDG shipping document, so the weights can be copied straight down it.
 // Mixed gas goes on the "Compressed Gas N.O.S." line.
+// Pick by id in this order: GASES.filter would keep GASES's own order (Argon before Acetylene).
 export const TOTALS: Gas[] = [
-  ...GASES.filter((g) => ["ace", "ar"].includes(g.id)),
+  GAS.ace,
+  GAS.ar,
   { id: "co2", name: "CO₂", short: "CO₂", key: "C", colors: ["#111111", "#9AA3AE"] },
   { id: "n2", name: "Nitrogen", short: "N₂", key: "N", colors: ["#1E5BD8", "#111111"] },
-  ...GASES.filter((g) => ["o2", "pro"].includes(g.id)),
+  GAS.o2,
+  GAS.pro,
   { id: "mix", name: "Mixed gas", short: "Mix", key: "M", colors: ["#1E9E4A"] },
   GAS.x,
 ];
