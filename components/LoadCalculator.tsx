@@ -27,6 +27,8 @@ export function LoadCalculator() {
 
   const truck = s.trucks.find((t) => t.id === s.truckId) ?? s.trucks[0];
   const tot = totals(s.load, s.weights);
+  // Lightest to heaviest, by the weights the user set (ties keep ITEMS's order).
+  const byWeight = [...ITEMS].sort((a, b) => (s.weights[a.id] ?? a.kg) - (s.weights[b.id] ?? b.kg));
   const left = truck.cap - tot.kg;
   const over = left < 0;
   const pct = truck.cap > 0 ? (tot.kg / truck.cap) * 100 : 0;
@@ -183,7 +185,7 @@ export function LoadCalculator() {
 
         <h2 className="section-title">Cylinders</h2>
         <section className="cylinders" aria-label="Cylinders">
-          {ITEMS.map((it) => {
+          {byWeight.map((it) => {
             const row = s.load[it.id] ?? [];
             const kg = s.weights[it.id] ?? it.kg;
             const off = taking === it.id;

@@ -20,9 +20,9 @@ const TOTALS = [
   ...["o2", "pro"].map(id => GAS[id]), { id: "mix", name: "Mixed gas", short: "Mix", c: ["#1E9E4A"] }, GAS.x,
 ];
 const STANDARD = ["beer", "pop", "n2", "co2", "mix", "ar", "o2"];
-// Which gases each size comes in.
-const ITEMS = [["c", "C", 20, ["beer", "pop", "n2"]], ["t300", "T-300", 80, ["in2", "mix", "ar", "o2"]], ["k250", "K-250", 68, ["beer", "pop", "n2", "in2", "co2", "mix", "ar", "o2"]], ["m125", "M-125", 30, ["mix", "in2", "ar", "o2", "co2"]], ["q80", "Q-80", 20],
-  ["acel", "L", 100, ["ace", "ar", "mix"]], ["m", "M/Pro", 40, ["ace", "pro"]], ["bulk", "Bulk Pack", 2041, ["in2", "co2", "mix", "ar", "o2"]]]
+// Which gases each size comes in, lightest to heaviest so the list reads like the scale.
+const ITEMS = [["c", "C", 20, ["beer", "pop", "n2"]], ["q80", "Q-80", 20], ["m125", "M-125", 30, ["mix", "in2", "ar", "o2", "co2"]], ["m", "M/Pro", 40, ["ace", "pro"]],
+  ["k250", "K-250", 68, ["beer", "pop", "n2", "in2", "co2", "mix", "ar", "o2"]], ["t300", "T-300", 80, ["in2", "mix", "ar", "o2"]], ["acel", "L", 100, ["ace", "ar", "mix"]], ["bulk", "Bulk Pack", 2041, ["in2", "co2", "mix", "ar", "o2"]]]
   .map(([id, name, kg, gases]) => ({ id, name, kg, gases: gases ?? STANDARD }));
 const TRUCKS = [{ id: "van", name: "Van", cap: 1500 }, { id: "med", name: "Medium", cap: 1900, gvwr: 4500, tare: 2600 }];
 
