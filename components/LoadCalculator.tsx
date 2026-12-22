@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GAS, GASES, ITEMS, LBS, totals, type Gas, type Truck } from "@/lib/data";
+import { GAS, ITEMS, LBS, PICKABLE, circlesOf, gasesOf, toggleGas, totals, type Gas, type Truck } from "@/lib/data";
 import { useSaved } from "@/lib/storage";
 import { TruckForm } from "./TruckForm";
 
@@ -11,7 +11,7 @@ function Dot({ gas, size = 16 }: { gas: Gas; size?: number }) {
   return <span className="dot" style={{ width: size, height: size, background: swatch(gas) }} aria-hidden />;
 }
 
-type Panel = null | "trucks" | { edit: string } | "new" | "weights";
+type Panel = null | "trucks" | { edit: string } | "new" | "weights" | "gases";
 
 export function LoadCalculator() {
   const [s, setS, ready] = useSaved();
@@ -183,7 +183,12 @@ export function LoadCalculator() {
           </div>
         </section>
 
-        <h2 className="section-title">Cylinders</h2>
+        <div className="section-head">
+          <h2 className="section-title">Cylinders</h2>
+          <button className="link" onClick={() => setPanel("gases")}>
+            Edit gases
+          </button>
+        </div>
         <section className="cylinders" aria-label="Cylinders">
           {byWeight.map((it) => {
             const row = s.load[it.id] ?? [];
@@ -209,7 +214,7 @@ export function LoadCalculator() {
                   {off ? "✓" : "−"}
                 </button>
                 <div className="discs">
-                  {it.gases.map((id) => {
+                  {circlesOf(it, s.gases, s.load).map((id) => {
                     const g = GAS[id];
                     const count = row.filter((x) => x === id).length;
                     return (
@@ -238,7 +243,7 @@ export function LoadCalculator() {
         </section>
 
         <section className="legend" aria-label="Gas colors">
-          {GASES.filter((g) => g.id !== "x").map((g) => (
+          {PICKABLE.map((g) => (
             <span key={g.id}>
               <Dot gas={g} size={12} /> {g.key} {g.name}
             </span>
@@ -315,6 +320,57 @@ export function LoadCalculator() {
                     onSave={(d) => saveTruck(d, editing?.id)}
                     onCancel={() => setPanel("trucks")}
                   />
+                </>
+              )}
+
+              {panel === "gases" && (
+                <>
+                  <div className="sheet-head">
+                    <h2>Gases for each cylinder</h2>
+                    <button className="ring" onClick={() => setPanel(null)} aria-label="Close">
+                      ×
+                    </button>
+                  </div>
+                  <p className="sheet-note">
+                    Tap a gas to add or remove it. A gas that is on the truck keeps its circle until you take those cylinders off.
+                  </p>
+                  <div className="gas-sets">
+                    {byWeight.map((it) => {
+                      const own = gasesOf(it, s.gases);
+                      return (
+                        <section key={it.id} className="gas-set" aria-label={`${it.name} gases`}>
+                          <h3>
+                            {it.name} <small className="tnum">{fmt(s.weights[it.id] ?? it.kg)}</small>
+                          </h3>
+                          <div className="chips">
+                            {PICKABLE.map((g) => {
+                              const on = own.includes(g.id);
+                              return (
+                                <button
+                                  key={g.id}
+                                  className="chip"
+                                  aria-pressed={on}
+                                  disabled={on && own.length === 1}
+                                  onClick={() => setS((p) => ({ ...p, gases: toggleGas(it, p.gases, g.id) }))}
+                                >
+                                  <Dot gas={g} />
+                                  {g.name}
+                                  <span aria-hidden>{on ? "✓" : "+"}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      );
+                    })}
+                  </div>
+                  <button
+                    className="btn btn-wide"
+                    onClick={() => setS((p) => ({ ...p, gases: {} }))}
+                    disabled={!Object.keys(s.gases).length}
+                  >
+                    Reset to standard gases
+                  </button>
                 </>
               )}
 
