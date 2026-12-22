@@ -11,6 +11,7 @@ export const GASES: Gas[] = [
   { id: "beer", name: "Beer gas", short: "Beer", key: "B", colors: ["#1E5BD8"] },
   { id: "pop", name: "Pop gas", short: "Pop", key: "P", colors: ["#1E5BD8", "#9AA3AE"] },
   { id: "n2", name: "Nitrogen", short: "N₂", key: "N", colors: ["#1E5BD8", "#111111"] },
+  { id: "bo2", name: "Beverage oxygen", short: "Bev O₂", key: "O", colors: ["#1E5BD8", "#FFFFFF"] },
   { id: "co2", name: "Industrial CO₂", short: "CO₂", key: "C", colors: ["#111111", "#9AA3AE"] },
   { id: "mix", name: "Mixed gas", short: "Mix", key: "M", colors: ["#1E9E4A"] },
   { id: "ar", name: "Argon", short: "Argon", key: "Ar", colors: ["#0E5B2A", "#1E9E4A"] },
@@ -23,8 +24,8 @@ export const GASES: Gas[] = [
 
 export const GAS: Record<string, Gas> = Object.fromEntries(GASES.map((g) => [g.id, g]));
 
-// Totals count by the gas itself: beer gas is mixed gas, pop gas is CO₂, and both nitrogens are nitrogen.
-export const GROUP: Record<string, string> = { beer: "mix", pop: "co2", in2: "n2" };
+// Totals count by the gas itself: beer gas is mixed gas, pop gas is CO₂, both nitrogens are nitrogen and both oxygens are oxygen.
+export const GROUP: Record<string, string> = { beer: "mix", pop: "co2", in2: "n2", bo2: "o2" };
 
 // In the order of the TDG shipping document, so the weights can be copied straight down it.
 // Mixed gas goes on the "Compressed Gas N.O.S." line.
@@ -49,7 +50,7 @@ export const ITEMS: Item[] = [
   { id: "m125", name: "M-125", kg: 30, gases: ["mix", "in2", "ar", "o2", "co2"] },
   { id: "m", name: "M/Pro", kg: 40, gases: ["ace", "pro"] },
   { id: "k250", name: "K-250", kg: 68, gases: ["beer", "pop", "n2", "in2", "co2", "mix", "ar", "o2"] },
-  { id: "t300", name: "T-300", kg: 80, gases: ["in2", "mix", "ar", "o2"] },
+  { id: "t300", name: "T-300", kg: 80, gases: ["in2", "mix", "ar", "o2", "bo2"] },
   { id: "acel", name: "L", kg: 100, gases: ["ace", "ar", "mix"] },
   { id: "bulk", name: "Bulk Pack", kg: 2041, gases: ["in2", "co2", "mix", "ar", "o2"] },
 ];
@@ -60,6 +61,33 @@ export const TRUCKS: Truck[] = [
 ];
 
 export type Load = Record<string, string[]>;
+
+// The gases the user chose for a cylinder size, by cylinder id. Missing ids use the standard list in ITEMS.
+export type Choices = Record<string, string[]>;
+
+// Every gas a cylinder size can be given.
+export const PICKABLE: Gas[] = GASES.filter((g) => g.id !== "x");
+
+export const gasesOf = (it: Item, choices: Choices) => choices[it.id] ?? it.gases;
+
+// The circles on a size's row: its gases, plus any removed gas that is still on the truck, so it can be taken off.
+export function circlesOf(it: Item, choices: Choices, load: Load) {
+  const own = gasesOf(it, choices);
+  return [...own, ...new Set((load[it.id] ?? []).filter((g) => g !== "x" && !own.includes(g)))];
+}
+
+// Adds the gas to the size, or removes it. A size keeps at least 1 gas, and going back to the standard list drops the choice.
+export function toggleGas(it: Item, choices: Choices, gas: string): Choices {
+  const own = gasesOf(it, choices);
+  const next = own.includes(gas) ? own.filter((g) => g !== gas) : [...own, gas];
+  if (!next.length) return choices;
+  // Standard gases first in their usual order, then the added ones, so a circle comes back to its old place.
+  const sorted = [...it.gases, ...PICKABLE.map((g) => g.id).filter((g) => !it.gases.includes(g))].filter((g) => next.includes(g));
+  const out = { ...choices };
+  if (sorted.join() === it.gases.join()) delete out[it.id];
+  else out[it.id] = sorted;
+  return out;
+}
 
 export type GasTotal = Gas & { kg: number; n: number };
 

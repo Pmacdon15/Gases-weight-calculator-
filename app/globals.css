@@ -225,6 +225,13 @@ select {
   font-weight: 800;
 }
 
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 16px;
+}
+
 .section-title::after {
   content: "";
   display: block;
@@ -672,6 +679,66 @@ select {
   font-weight: 600;
   color: var(--soft);
   font-size: 12px;
+}
+
+/* Which gases each cylinder size comes in */
+.sheet-note {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.gas-sets {
+  display: grid;
+  gap: 8px;
+}
+
+.gas-set {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.gas-set h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.gas-set small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  border: 2px dashed var(--line);
+  background: transparent;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  border: 2px solid var(--brand);
+  color: var(--ink);
+}
+
+.chip:disabled {
+  cursor: default;
 }
 
 /* Take-off mode: the row's minus is pressed, its circles take off 1 of their gas, and empty ones fade. */

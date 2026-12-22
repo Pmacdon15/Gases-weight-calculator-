@@ -14,6 +14,7 @@ Any change to how loads work must be made in **both** places in the same PR:
 | Gases, colors, letters | `lib/data.ts` `GASES` | `widget/widget.js` `GASES` |
 | Gas grouping for totals | `lib/data.ts` `GROUP`, `TOTALS` | `widget/widget.js` `GROUP`, `TOTALS` |
 | Cylinder sizes, weights, which gases | `lib/data.ts` `ITEMS` | `widget/widget.js` `ITEMS` |
+| Choosing the gases of each cylinder size | `lib/data.ts` `gasesOf`, `circlesOf`, `toggleGas` | `widget/widget.js` `gasesOf`, `circlesOf`, `swap` |
 | Starting trucks | `lib/data.ts` `TRUCKS` | `widget/widget.js` `TRUCKS` |
 
 When the widget is changed, publish the new version to the widget's artifact in the Claude app, then commit the same `widget.js` and `widget.json` here. When the website changes the rules above, update the widget and republish it too.

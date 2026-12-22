@@ -6,14 +6,14 @@ const LBS = 2.20462262;
 // The gases, each with the colors of its cylinder: 1 color, or 2 for a two-tone cap.
 const GASES = [
   { id: "beer", name: "Beer gas", short: "Beer", key: "B", c: ["#1E5BD8"] }, { id: "pop", name: "Pop gas", short: "Pop", key: "P", c: ["#1E5BD8", "#9AA3AE"] },
-  { id: "n2", name: "Nitrogen", short: "N₂", key: "N", c: ["#1E5BD8", "#111111"] }, { id: "co2", name: "Industrial CO₂", short: "CO₂", key: "C", c: ["#111111", "#9AA3AE"] },
+  { id: "n2", name: "Nitrogen", short: "N₂", key: "N", c: ["#1E5BD8", "#111111"] }, { id: "bo2", name: "Beverage oxygen", short: "Bev O₂", key: "O", c: ["#1E5BD8", "#FFFFFF"] }, { id: "co2", name: "Industrial CO₂", short: "CO₂", key: "C", c: ["#111111", "#9AA3AE"] },
   { id: "mix", name: "Mixed gas", short: "Mix", key: "M", c: ["#1E9E4A"] }, { id: "ar", name: "Argon", short: "Argon", key: "Ar", c: ["#0E5B2A", "#1E9E4A"] },
   { id: "in2", name: "Industrial N₂", short: "Ind N₂", key: "N", c: ["#111111", "#1E9E4A"] }, { id: "o2", name: "Oxygen", short: "O₂", key: "O", c: ["#111111"] }, { id: "ace", name: "Acetylene", short: "Acet.", key: "Ac", c: ["#D32F2F"] },
   { id: "pro", name: "Propane", short: "Propane", key: "Pr", c: ["#7B4A26"] }, { id: "x", name: "No gas set", short: "Other", key: "?", c: ["#7586AA"] },
 ];
 const GAS = Object.fromEntries(GASES.map(g => [g.id, g]));
-// The totals count by the gas itself: beer gas is mixed gas, pop gas is CO₂, and both nitrogens are nitrogen.
-const GROUP = { beer: "mix", pop: "co2", in2: "n2" };
+// The totals count by the gas itself: beer gas is mixed gas, pop gas is CO₂, both nitrogens are nitrogen and both oxygens are oxygen.
+const GROUP = { beer: "mix", pop: "co2", in2: "n2", bo2: "o2" };
 // In the order of the TDG shipping document, so the weights can be copied straight down it. Mixed gas goes on "Compressed Gas N.O.S.".
 const TOTALS = [
   ...["ace", "ar"].map(id => GAS[id]), { id: "co2", name: "CO₂", short: "CO₂", c: ["#111111", "#9AA3AE"] }, { id: "n2", name: "Nitrogen", short: "N₂", c: ["#1E5BD8", "#111111"] },
@@ -22,7 +22,7 @@ const TOTALS = [
 const STANDARD = ["beer", "pop", "n2", "co2", "mix", "ar", "o2"];
 // Which gases each size comes in, lightest to heaviest so the list reads like the scale.
 const ITEMS = [["c", "C", 20, ["beer", "pop", "n2"]], ["q80", "Q-80", 20], ["m125", "M-125", 30, ["mix", "in2", "ar", "o2", "co2"]], ["m", "M/Pro", 40, ["ace", "pro"]],
-  ["k250", "K-250", 68, ["beer", "pop", "n2", "in2", "co2", "mix", "ar", "o2"]], ["t300", "T-300", 80, ["in2", "mix", "ar", "o2"]], ["acel", "L", 100, ["ace", "ar", "mix"]], ["bulk", "Bulk Pack", 2041, ["in2", "co2", "mix", "ar", "o2"]]]
+  ["k250", "K-250", 68, ["beer", "pop", "n2", "in2", "co2", "mix", "ar", "o2"]], ["t300", "T-300", 80, ["in2", "mix", "ar", "o2", "bo2"]], ["acel", "L", 100, ["ace", "ar", "mix"]], ["bulk", "Bulk Pack", 2041, ["in2", "co2", "mix", "ar", "o2"]]]
   .map(([id, name, kg, gases]) => ({ id, name, kg, gases: gases ?? STANDARD }));
 const TRUCKS = [{ id: "van", name: "Van", cap: 1500 }, { id: "med", name: "Medium", cap: 1900, gvwr: 4500, tare: 2600 }];
 
@@ -40,6 +40,10 @@ const truckOf = s => { const all = trucksOf(s); return all[(s.t ?? 0) % all.leng
 const rawOf = (s, id) => { const v = s.load?.[id]; return Array.isArray(v) ? v : v > 0 ? Array(v).fill("x") : []; };
 const rowOf = (s, id) => (id === "m" ? [...rawOf(s, "pro"), ...rawOf(s, "m")] : rawOf(s, id));
 const withRow = (load, id, row) => { const out = { ...load }; if (id === "m") delete out.pro; if (row.length) out[id] = row; else delete out[id]; return out; };
+// The gases of a size: the person's own choice (s.gases), or else the standard ones. A removed gas that is still on the truck keeps its circle, so it can be taken off.
+const PICKABLE = GASES.map(g => g.id).filter(id => id !== "x");
+const gasesOf = (s, it) => s.gases?.[it.id] ?? it.gases;
+const circlesOf = (s, it) => { const own = gasesOf(s, it); return [...own, ...new Set(rowOf(s, it.id).filter(g => g !== "x" && !own.includes(g)))]; };
 const totals = s => {
   const by = {}; let kg = 0, n = 0;
   ITEMS.forEach(it => rowOf(s, it.id).forEach(g0 => { const g = GROUP[g0] ?? g0; by[g] = by[g] ?? { kg: 0, n: 0 }; by[g].kg += it.kg; by[g].n++; kg += it.kg; n++; }));
@@ -58,7 +62,7 @@ const save = (s, name, cap, gvwr, tare) => {
 };
 
 widget = {
-  initialState: { load: {}, t: 0, unit: "kg", items: [], trucks: [], next: 1, pending: null, setup: null, armed: null, off: null },
+  initialState: { load: {}, t: 0, unit: "kg", items: [], trucks: [], next: 1, pending: null, setup: null, armed: null, off: null, gases: null, edit: false },
   actions: {
     // A gas circle adds 1 cylinder of that size with that gas. Minus takes 1 off: with 1 gas in the row, straight away;
     // with more, it puts the row in "take off" mode (s.off), where a gas circle takes off 1 of that gas, until minus is tapped again.
@@ -72,6 +76,15 @@ widget = {
       if (s.off === a.id) { s.off = null; return; }
       if (new Set(row).size > 1) { s.off = a.id; return; }
       s.load = withRow(s.load, a.id, row.slice(0, -1)); s.off = null;
+    },
+    // Edit mode: every size shows all gases, and a circle adds its gas to that size or removes it. A size keeps at least 1.
+    edit(ctx) { const s = ctx.state; s.edit = !s.edit; s.off = null; s.armed = null; },
+    swap(ctx, a) {
+      const s = ctx.state, it = ITEMS.find(x => x.id === a.id), own = gasesOf(s, it), next = own.includes(a.gas) ? own.filter(g => g !== a.gas) : [...own, a.gas];
+      if (!next.length) return;
+      const sorted = [...it.gases, ...PICKABLE.filter(g => !it.gases.includes(g))].filter(g => next.includes(g)), out = { ...s.gases };
+      if (sorted.join() === it.gases.join()) delete out[it.id]; else out[it.id] = sorted;
+      s.gases = out;
     },
     clear(ctx) { ctx.state.load = {}; ctx.state.armed = null; ctx.state.off = null; },
     truck(ctx) { ctx.state.t = ((ctx.state.t ?? 0) + 1) % trucksOf(ctx.state).length; ctx.state.armed = null; },
@@ -105,7 +118,7 @@ widget = {
       s.trucks = s.trucks.filter(x => x.id !== t.id); s.t = 0; s.armed = null;
     },
   },
-  leftOut: { large: ["put", "take"], small: ["put", "take", "truck", "unit", "add", "mode", "back", "cancel", "remove"], wide: ["put", "take", "unit", "add", "mode", "back", "cancel", "remove"], tall: ["put", "take", "add", "mode", "back", "cancel", "remove"] },
+  leftOut: { large: ["put", "take", "swap"], small: ["put", "take", "edit", "swap", "truck", "unit", "add", "mode", "back", "cancel", "remove"], wide: ["put", "take", "edit", "swap", "unit", "add", "mode", "back", "cancel", "remove"], tall: ["put", "take", "edit", "swap", "add", "mode", "back", "cancel", "remove"] },
   render(ctx) {
     const s = ctx.state, W = ctx.width, H = ctx.height, E = edge(ctx), f = ctx.size, unit = s.unit === "lbs" ? "lbs" : "kg";
     const num = kg => Math.round(unit === "lbs" ? kg * LBS : kg).toLocaleString(ctx.locale), fmt = kg => num(kg) + " " + unit;
@@ -127,13 +140,14 @@ widget = {
 
     const ring = (icon, says, onClick, m = M) => OutlinedButton(m.size(32), { onClick, shape: CircleShape, border: BorderStroke(1, K.line), colors: ButtonDefaults.outlinedButtonColors({ contentColor: K.ink }), contentPadding: PaddingValues(0) }, Icon(icon, M.size(20), { bold: true, contentDescription: says }));
     const statusLine = (m = M) => Row(m, { verticalAlignment: middle, horizontalArrangement: gap(6) }, over || pct >= 85 ? Icon("warning", M.size(20), { tint: over ? OVER : K.ink, bold: true }) : null,
-      say(armed ? "Tap the bin again to delete " + truck.name : status + " · " + spec, 13, armed ? SemiBold : Normal, armed ? K.ink : K.soft, M.weight(1), { maxLines: 2 }));
+      say(armed ? "Tap the bin again to delete " + truck.name : s.edit ? "Choose the gases of each cylinder" : status + " · " + spec, 13, armed || s.edit ? SemiBold : Normal, armed || s.edit ? K.ink : K.soft, M.weight(1), { maxLines: 2 }));
     const bin = ring("trash", armed ? "Delete " + truck.name + " now" : "Delete " + truck.name, action("remove"), M.alpha(custom ? 1 : 0));
     // Clear takes every cylinder off the truck: a button that says Clear where it has room, the reset icon in a narrow head.
     const clearBtn = f !== "wide" && W >= 170 ? quiet(K, "Clear", action("clear"), 15, M.semantics({ contentDescription: "Clear load" })) : ring("arrowCounterClockwise", "Clear load", action("clear"));
-    const addBtn = OutlinedButton(M.height(32).width(104), { onClick: action("add"), enabled: !st, shape: CircleShape, border: BorderStroke(1, K.line), colors: ButtonDefaults.outlinedButtonColors({ contentColor: K.ink }), contentPadding: PaddingValues({ horizontal: 12 }) }, say("+ Truck", 15, Medium));
+    const addBtn = W < 340 ? OutlinedButton(M.size(32), { onClick: action("add"), enabled: !st, shape: CircleShape, border: BorderStroke(1, K.line), colors: ButtonDefaults.outlinedButtonColors({ contentColor: K.ink }), contentPadding: PaddingValues(0) }, Icon("add", M.size(20), { bold: true, contentDescription: "New truck" })) : OutlinedButton(M.height(32).width(104), { onClick: action("add"), enabled: !st, shape: CircleShape, border: BorderStroke(1, K.line), colors: ButtonDefaults.outlinedButtonColors({ contentColor: K.ink }), contentPadding: PaddingValues({ horizontal: 12 }) }, say("+ Truck", 15, Medium));
     const unitBtn = (m = M) => quiet(K, W < 300 ? unit === "kg" ? "lbs" : "kg" : unit === "kg" ? "Show lbs" : "Show kg", action("unit"), 15, W < 300 ? m.semantics({ contentDescription: unit === "kg" ? "Show pounds" : "Show kilograms" }) : m);
     const truckBtn = ring("caretUpDown", "Next truck", action("truck"));
+    const editBtn = ring(s.edit ? "check" : "edit", s.edit ? "Done choosing gases" : "Choose the gases of each cylinder", action("edit"));
     // The total on the truck, under what is left: its weight, and in larger cells its cylinders.
     const loaded = (long = true) => say("Loaded " + fmt(tot.kg) + (long && tot.n ? " · " + tot.n + (tot.n === 1 ? " cylinder" : " cylinders") : ""), 13, Normal, K.soft, M.fillMaxWidth(), { autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }), fontFeatureSettings: "tnum" });
     const top = (pick = false, withBin = false) => Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: gap(8) },
@@ -168,15 +182,19 @@ widget = {
       return Box(m.clickable(action("put", { id: it.id, gas: g.id })).semantics({ contentDescription: "Add " + it.name + " " + g.name }), { contentAlignment: Alignment.Center },
         tones(g, M.size(32), CircleShape), Box(M.size(24).background("#FFFFFF", CircleShape), { contentAlignment: Alignment.Center }, say(g.key, 13, Bold, "#111E3B", M, { textAlign: TextAlign.Center })));
     };
-    const discs = (it, perLine, row, off) => { const lines = []; for (let i = 0; i < it.gases.length; i += perLine) lines.push(it.gases.slice(i, i + perLine)); return lines.map(l => Row({ horizontalArrangement: gap(1) }, l.map(id => disc(it, GAS[id], row, off)))); };
+    // In edit mode: a gas that the size comes in is its usual circle, one that it doesn't is a small plus in the gas's color on a pale plate.
+    const pick = (it, g) => { const own = gasesOf(s, it), on = own.includes(g.id), last = on && own.length === 1;
+      return Box(M.size(32).clip(CircleShape).background(K.box).clickable(action("swap", { id: it.id, gas: g.id }), { enabled: !last }).semantics({ contentDescription: (on ? "Remove " : "Give ") + it.name + " " + g.name }), { contentAlignment: Alignment.Center },
+        tones(g, M.size(on ? 32 : 24), CircleShape), Box(M.size(on ? 24 : 16).background("#FFFFFF", CircleShape), { contentAlignment: Alignment.Center }, on ? say(g.key, 13, Bold, "#111E3B", M, { textAlign: TextAlign.Center }) : Icon("add", M.size(12), { tint: "#111E3B", bold: true }))); };
+    const discs = (ids, perLine, one) => { const lines = []; for (let i = 0; i < ids.length; i += perLine) lines.push(ids.slice(i, i + perLine)); return lines.map(l => Row({ horizontalArrangement: gap(1) }, l.map(id => one(GAS[id])))); };
     const cylRow = perLine => it => {
-      const row = rowOf(s, it.id), q = row.length, off = q > 0 && s.off === it.id, sub = off ? "Tap a gas" : q ? "× " + q : num(it.kg) + " " + unit;
+      const row = rowOf(s, it.id), q = row.length, off = q > 0 && s.off === it.id, ids = s.edit ? PICKABLE : circlesOf(s, it), own = gasesOf(s, it).length, sub = s.edit ? own + (own === 1 ? " gas" : " gases") : off ? "Tap a gas" : q ? "× " + q : num(it.kg) + " " + unit;
       const head = Column(M.weight(1), { verticalArrangement: gap(2) }, say(it.name, 13, SemiBold, K.ink, M.fillMaxWidth(), { autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }) }), say(sub, 13, Normal, q ? K.accent : K.soft, M.fillMaxWidth(), { autoSize: TextAutoSize.StepBased({ minFontSize: 10, maxFontSize: 13 }), fontFeatureSettings: "tnum" }));
-      const minus = ring(off ? "x" : "minus", off ? "Done taking off " + it.name : new Set(row).size > 1 ? "Choose a " + it.name + " to take off" : "Take off 1 " + it.name, action("take", { id: it.id }), M.alpha(q ? 1 : 0));
+      const minus = ring(off ? "x" : "minus", off ? "Done taking off " + it.name : new Set(row).size > 1 ? "Choose a " + it.name + " to take off" : "Take off 1 " + it.name, action("take", { id: it.id }), M.alpha(q && !s.edit ? 1 : 0));
       // A row whose circles don't fit on 1 line stacks them in 2 (or more) lines beside its name, and is that much taller.
-      const n = it.gases.length, per = n <= perLine ? n : Math.min(perLine, Math.ceil(n / 2)), lines = Math.ceil(n / per);
+      const n = ids.length, per = n <= perLine ? n : Math.min(perLine, Math.ceil(n / 2)), lines = Math.ceil(n / per);
       return Row(M.fillMaxWidth().height(Math.max(48, lines * 33 + 14)), { verticalAlignment: middle, horizontalArrangement: gap(4) }, head, minus,
-        Column({ verticalArrangement: gap(1) }, discs(it, per, row, off)));
+        Column({ verticalArrangement: gap(1) }, discs(ids, per, g => (s.edit ? pick(it, g) : disc(it, g, row, off)))));
     };
     // Circles a line holds beside the name and minus: 8 on a wide large widget, fewer in a narrower one.
     const perLine = Math.max(3, Math.min(8, Math.floor((W - 2 * E - 36 - 60 + 1) / 33)));
@@ -201,14 +219,14 @@ widget = {
         H >= 230 ? Row(M.fillMaxWidth(), { horizontalArrangement: gap(8) }, unitBtn(M.weight(1)), truckBtn) : null),
       Column(M.weight(1.3).fillMaxHeight(), byGas(fits(H - E - 16, gasPitch, ctx)))));
     // tall: the head, the bar, then the gases on the truck
-    const feet = Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: gap(8) }, unitBtn(M.weight(1)), truckBtn, narrow ? null : addBtn);
+    const feet = Row(M.fillMaxWidth(), { verticalAlignment: middle, horizontalArrangement: gap(8) }, unitBtn(M.weight(1)), f === "large" && H >= 340 ? editBtn : null, truckBtn, narrow ? null : addBtn);
     if (f === "tall" || narrow || H < 340) return root(Column(M.fillMaxSize().padding({ horizontal: E, top: E, bottom: 16 }), { verticalArrangement: gap(8) },
       top(), heroLine(34), loaded(!narrow), bar(14), byGas(fits(H - E - 16 - 32 - 40 - 24 - 14 - 32 - 32, gasPitch, ctx)), feet));
     // large: while a new truck is set up, its box takes the place of the load
     if (st) return root(Column(M.fillMaxSize().padding({ horizontal: E, top: E, bottom: 16 }), { verticalArrangement: gap(12) }, top(), setupBox(M.weight(1).fillMaxWidth())));
     // large: the head, the bar, the gases as chips, then each cylinder with its gas circles, then units, truck and a new truck
     return root(Column(M.fillMaxSize().padding({ horizontal: E, top: E, bottom: 16 }), { verticalArrangement: gap(8) },
-      top(false, true), heroLine(34), loaded(), H >= 460 || armed ? statusLine() : null, bar(14), tot.gases.length ? chips() : null,
+      top(false, true), heroLine(34), loaded(), H >= 460 || armed || s.edit ? statusLine() : null, bar(14), tot.gases.length && !s.edit ? chips() : null,
       cylinders(), feet));
   },
 };

@@ -3,7 +3,8 @@
 Truck load calculator for gas cylinders. Tap a colored gas circle on a cylinder row to add that cylinder, and see what's left of the truck's payload, the total loaded, and each gas by count and weight.
 
 - **Trucks:** pick a truck, or add and edit your own with GVWR + tare or total capacity.
-- **Saved on your device:** trucks, the current load, kg/lbs and any changed cylinder weights stay in this browser (localStorage).
+- **Saved on your device:** trucks, the current load, kg/lbs and any changed cylinder weights or gases stay in this browser (localStorage).
+- **Edit gases:** choose which gases each cylinder size comes in, or go back to the standard ones.
 - **Clear load** with undo.
 - Installable as an app (web manifest).
 

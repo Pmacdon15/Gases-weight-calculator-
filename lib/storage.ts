@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ITEMS, TRUCKS, type Load, type Truck } from "./data";
+import { ITEMS, PICKABLE, TRUCKS, type Choices, type Load, type Truck } from "./data";
 
 export type Saved = {
   v: 1;
@@ -11,11 +11,13 @@ export type Saved = {
   unit: "kg" | "lbs";
   // Cylinder weights the user changed, by cylinder id. Missing ids use the standard weight.
   weights: Record<string, number>;
+  // Gases the user chose for a cylinder size, by cylinder id. Missing ids use the standard gases.
+  gases: Choices;
 };
 
 const KEY = "gas-load:v1";
 
-export const START: Saved = { v: 1, load: {}, trucks: TRUCKS, truckId: TRUCKS[0].id, unit: "kg", weights: {} };
+export const START: Saved = { v: 1, load: {}, trucks: TRUCKS, truckId: TRUCKS[0].id, unit: "kg", weights: {}, gases: {} };
 
 // Keeps only what still makes sense, so an old or hand-edited entry can't break the page.
 function clean(raw: unknown): Saved {
@@ -34,6 +36,13 @@ function clean(raw: unknown): Saved {
     const w = r.weights?.[it.id];
     if (typeof w === "number" && w > 0) weights[it.id] = w;
   }
+  const gases: Choices = {};
+  for (const it of ITEMS) {
+    const row = r.gases?.[it.id];
+    if (!Array.isArray(row)) continue;
+    const known = [...new Set(row)].filter((id) => PICKABLE.some((g) => g.id === id));
+    if (known.length) gases[it.id] = known;
+  }
   const list = trucks.length ? trucks : TRUCKS;
   return {
     v: 1,
@@ -42,6 +51,7 @@ function clean(raw: unknown): Saved {
     truckId: list.some((t) => t.id === r.truckId) ? (r.truckId as string) : list[0].id,
     unit: r.unit === "lbs" ? "lbs" : "kg",
     weights,
+    gases,
   };
 }
 
