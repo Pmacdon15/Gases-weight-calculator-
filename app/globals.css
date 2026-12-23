@@ -259,9 +259,19 @@ select {
   font-size: 15px;
 }
 
+.gas-totals .gas-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-weight: 800;
+}
+
 .gas-name {
   flex: 1;
   font-weight: 700;
+}
+
+.gas-total .gas-name {
+  font-weight: inherit;
 }
 
 .summary-actions {
